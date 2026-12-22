@@ -319,5 +319,168 @@
       node.textContent = (error && error.message) || String(error);
     }
   </script>
+  
+<style>
+  body {
+    background: #f3f7f7;
+    color: #243b40;
+    max-width: 65rem;
+  }
+
+  h1 {
+    color: #216b65;
+    font-size: 2rem;
+  }
+
+  .med-dashboard {
+    background: #ffffff;
+    padding: 24px;
+    border-radius: 16px;
+    border: 1px solid #dce8e6;
+    margin: 20px 0;
+  }
+
+  .med-card {
+    background: #f8fbfa;
+    border: 1px solid #dce8e6;
+    border-left: 5px solid #287c78;
+    border-radius: 10px;
+    padding: 16px;
+    margin: 12px 0;
+  }
+
+  .med-card h3 {
+    margin: 0 0 10px;
+    color: #216b65;
+  }
+
+  .med-card p {
+    margin: 5px 0;
+  }
+</style>
+
+<script>
+  document.title = "My Medication Reminder App";
+  document.querySelector("h1").textContent =
+    "My Medication Reminder App";
+
+  function buildMedicationDashboard() {
+    if (!summary || !summary.patient) return;
+    if (document.getElementById("med-dashboard")) return;
+
+    const originalList =
+      document.getElementById("medications");
+
+    const dashboard = document.createElement("div");
+    dashboard.id = "med-dashboard";
+    dashboard.className = "med-dashboard";
+
+    function addText(parent, tag, content) {
+      const element = document.createElement(tag);
+      element.textContent = content;
+      parent.appendChild(element);
+      return element;
+    }
+
+    addText(dashboard, "h2", "My Medications");
+
+    addText(
+      dashboard,
+      "p",
+      "Review your prescription records and available medication instructions."
+    );
+
+    const medications = summary.medications || [];
+
+    addText(
+      dashboard,
+      "p",
+      "Prescription records retrieved: " + medications.length
+    );
+
+    addText(
+      dashboard,
+      "p",
+      "This view displays up to 20 records from the starter application."
+    );
+
+    if (!medications.length) {
+      addText(
+        dashboard,
+        "p",
+        "No medication records available. The record may be incomplete or retrieval may have failed."
+      );
+    }
+
+    medications.forEach(function (med) {
+      const card = document.createElement("div");
+      card.className = "med-card";
+
+      const name = medicationName(med);
+
+      addText(
+        card,
+        "h3",
+        name === "Medication" ?
+          "Medication name not recorded" : name
+      );
+
+      addText(
+        card,
+        "p",
+        "Prescription status: " +
+          (med.status || "Not recorded")
+      );
+
+      addText(
+        card,
+        "p",
+        "Prescription date: " +
+          (med.authoredOn || "Not recorded")
+      );
+
+      const instructions =
+        (med.dosageInstruction || [])
+          .map(function (dose) {
+            return dose.text;
+          })
+          .filter(Boolean)
+          .join("; ");
+
+      addText(
+        card,
+        "p",
+        "Instructions: " +
+          (instructions || "Not recorded as text")
+      );
+
+      dashboard.appendChild(card);
+    });
+
+    addText(
+      dashboard,
+      "p",
+      "Educational demonstration using synthetic patient data. This application does not provide medical advice."
+    );
+
+    originalList.before(dashboard);
+    originalList.hidden = true;
+  }
+
+  const medicationObserver = new MutationObserver(
+    buildMedicationDashboard
+  );
+
+  medicationObserver.observe(
+    document.getElementById("record"),
+    {
+      attributes: true,
+      attributeFilter: ["hidden"]
+    }
+  );
+
+  buildMedicationDashboard();
+</script>
+
 </body>
 </html>
