@@ -112,7 +112,7 @@
         .then(function (bundle) {
           return ((bundle && bundle.entry) || []).map(function (entry) { return entry.resource; }).filter(Boolean);
         })
-        .catch(function () { return []; });
+        .catch(function () { var error = new Error("Unable to retrieve " + type + " records. Please sign in again to retry."); showError(error); throw error; });
     }
 
     function showSummary(data) {
