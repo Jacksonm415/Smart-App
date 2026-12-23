@@ -836,5 +836,388 @@
 })();
 </script>
 
+  
+<style>
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    background: #eef5f4;
+    max-width: 75rem;
+    margin: 24px auto;
+    color: #243b40;
+  }
+
+  .app-header {
+    background: linear-gradient(135deg, #174f4b, #287c78);
+    color: white;
+    border-radius: 18px;
+    padding: 30px;
+    margin-bottom: 24px;
+  }
+
+  .app-header h1 {
+    color: white;
+    margin: 0 0 8px;
+    font-size: clamp(1.6rem, 4vw, 2.3rem);
+  }
+
+  .app-header p {
+    color: #e0f2ef;
+    margin: 6px 0;
+  }
+
+  #identity {
+    background: white;
+    padding: 18px;
+    border-radius: 12px;
+    border: 1px solid #dce8e6;
+  }
+
+  .med-dashboard {
+    box-shadow: 0 5px 20px rgba(23, 79, 75, 0.06);
+  }
+
+  .med-card {
+    padding: 20px;
+    margin-bottom: 18px;
+  }
+
+  .summary-grid {
+    display: grid;
+    grid-template-columns:
+      repeat(auto-fit, minmax(145px, 1fr));
+    gap: 14px;
+    margin: 20px 0;
+  }
+
+  .summary-card {
+    background: #eef7f5;
+    border: 1px solid #dce8e6;
+    border-radius: 12px;
+    padding: 20px;
+  }
+
+  .summary-number {
+    font-size: 2rem;
+    font-weight: 700;
+    color: #174f4b;
+    display: block;
+  }
+
+  .summary-label {
+    color: #405e5b;
+    font-size: 0.9rem;
+  }
+
+  .status-active {
+    color: #166534;
+    font-weight: 600;
+  }
+
+  .status-completed {
+    color: #52636a;
+    font-weight: 600;
+  }
+
+  .reminder-status {
+    padding: 12px;
+    border-radius: 8px;
+    background: #ffffff;
+  }
+
+  .reminder-status.due {
+    background: #fff3e0;
+    border: 1px solid #e6ba79;
+    color: #854d0e;
+  }
+
+  .reminder-status.taken {
+    background: #dcfce7;
+    color: #166534;
+  }
+
+  .health-details {
+    background: white;
+    padding: 20px;
+    margin: 20px 0;
+    border: 1px solid #dce8e6;
+    border-radius: 12px;
+  }
+
+  .health-details summary {
+    cursor: pointer;
+    color: #174f4b;
+    font-weight: bold;
+  }
+
+  button {
+    font: inherit;
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  summary:focus-visible,
+  a:focus-visible {
+    outline: 3px solid #287c78;
+    outline-offset: 4px;
+  }
+
+  .app-footer {
+    text-align: center;
+    border-top: 1px solid #cddfdb;
+    margin-top: 35px;
+    padding: 24px;
+    font-size: 0.85rem;
+    color: #52636a;
+  }
+
+  .app-footer p {
+    margin: 5px 0;
+  }
+
+  @media (max-width: 600px) {
+    body {
+      margin: 12px auto;
+      padding: 0 12px;
+    }
+
+    .app-header,
+    .med-dashboard,
+    .med-card {
+      padding: 16px;
+    }
+
+    .reminder-controls button {
+      width: 100%;
+    }
+  }
+</style>
+
+<script>
+(function () {
+  function addText(parent, tag, text, className) {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    if (className) node.className = className;
+    parent.appendChild(node);
+    return node;
+  }
+
+  const heading = document.querySelector("h1");
+  const header = document.createElement("header");
+  header.className = "app-header";
+
+  heading.before(header);
+  header.appendChild(heading);
+
+  addText(
+    header,
+    "p",
+    "SMART on FHIR | Patient Medication Management"
+  );
+
+  addText(
+    header,
+    "p",
+    "Synthetic patient demonstration - Educational use only"
+  );
+
+  const footer = document.createElement("footer");
+  footer.className = "app-footer";
+
+  addText(
+    footer,
+    "p",
+    "Developed by Mildred Jackson"
+  );
+
+  addText(
+    footer,
+    "p",
+    "HL7 Break the Code | Fall 2026"
+  );
+
+  addText(
+    footer,
+    "p",
+    "Medication Adherence | Patient Safety | Interoperability"
+  );
+
+  document.querySelector("main").appendChild(footer);
+
+  function enhanceDashboard() {
+    const dashboard =
+      document.getElementById("med-dashboard");
+
+    const totals =
+      document.querySelector(".reminder-totals");
+
+    if (!dashboard || !totals) return false;
+    if (dashboard.dataset.designReady) return true;
+
+    dashboard.dataset.designReady = "true";
+
+    const grid = document.createElement("div");
+    grid.className = "summary-grid";
+
+    const labels = [
+      "Active prescriptions",
+      "Reminders set",
+      "Marked taken today"
+    ];
+
+    const numbers = labels.map(function (label) {
+      const card = document.createElement("div");
+      card.className = "summary-card";
+
+      const number = addText(
+        card, "span", "0", "summary-number"
+      );
+
+      addText(card, "span", label, "summary-label");
+
+      grid.appendChild(card);
+      return number;
+    });
+
+    totals.before(grid);
+    totals.hidden = true;
+
+    function updateCards() {
+      const values =
+        totals.textContent.match(/\d+/g) || [];
+
+      numbers.forEach(function (node, index) {
+        const value = values[index] || "0";
+
+        if (node.textContent !== value) {
+          node.textContent = value;
+        }
+      });
+    }
+
+    updateCards();
+
+    new MutationObserver(updateCards).observe(
+      totals,
+      { childList: true, characterData: true, subtree: true }
+    );
+
+    dashboard.querySelectorAll(".med-card p")
+      .forEach(function (paragraph) {
+        const text = paragraph.textContent;
+
+        if (text === "Prescription status: active") {
+          paragraph.classList.add("status-active");
+        }
+
+        if (text === "Prescription status: completed") {
+          paragraph.classList.add("status-completed");
+        }
+
+        if (text.startsWith("Prescription date: ")) {
+          const match = text.match(/\d{4}-\d{2}-\d{2}/);
+
+          if (match) {
+            const date = new Date(match[0] + "T00:00:00Z");
+
+            if (!isNaN(date.getTime())) {
+              paragraph.textContent =
+                "Prescription date: " +
+                date.toLocaleDateString("en-US", {
+                  year: "numeric",
+                  month: "long",
+                  day: "numeric",
+                  timeZone: "UTC"
+                });
+            }
+          }
+        }
+      });
+
+    dashboard.querySelectorAll(".reminder-status")
+      .forEach(function (status) {
+        function updateStatusColor() {
+          status.classList.toggle(
+            "due",
+            status.textContent.startsWith("Reminder due")
+          );
+
+          status.classList.toggle(
+            "taken",
+            status.textContent.startsWith("Marked as taken")
+          );
+        }
+
+        updateStatusColor();
+
+        new MutationObserver(updateStatusColor).observe(
+          status,
+          {
+            childList: true,
+            characterData: true,
+            subtree: true
+          }
+        );
+      });
+
+    const immunizations =
+      document.getElementById("immunizations");
+
+    if (immunizations) {
+      const details = document.createElement("details");
+      details.className = "health-details";
+
+      addText(
+        details,
+        "summary",
+        "Additional Health Information"
+      );
+
+      immunizations.previousElementSibling.before(details);
+
+      ["problems", "allergies", "immunizations", "results"]
+        .forEach(function (id) {
+          const list = document.getElementById(id);
+
+          if (list) {
+            const label = list.previousElementSibling;
+
+            if (label && label.tagName === "H2") {
+              details.appendChild(label);
+            }
+
+            details.appendChild(list);
+
+            list.querySelectorAll("li").forEach(
+              function (item) {
+                if (item.textContent === "None recorded") {
+                  item.textContent =
+                    "No records displayed. Information may be incomplete or unavailable.";
+                }
+              }
+            );
+          }
+        });
+    }
+
+    return true;
+  }
+
+  if (!enhanceDashboard()) {
+    const observer = new MutationObserver(function () {
+      if (enhanceDashboard()) observer.disconnect();
+    });
+
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true
+    });
+  }
+})();
+</script>
+
 </body>
 </html>
