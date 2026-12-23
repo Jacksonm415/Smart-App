@@ -482,5 +482,359 @@
   buildMedicationDashboard();
 </script>
 
+  
+<style>
+  .reminder-controls {
+    background: #eaf4f1;
+    border-radius: 10px;
+    padding: 16px;
+    margin-top: 14px;
+  }
+
+  .reminder-controls input[type="time"] {
+    padding: 10px;
+    border: 1px solid #aac9c4;
+    border-radius: 6px;
+    margin: 10px 0;
+    font: inherit;
+  }
+
+  .reminder-controls button {
+    background: #216b65;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 16px;
+    margin: 6px 6px 6px 0;
+    cursor: pointer;
+  }
+
+  .reminder-controls button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .reminder-status {
+    font-weight: bold;
+    color: #216b65;
+  }
+
+  .reminder-totals {
+    background: #eaf4f1;
+    padding: 18px;
+    border-radius: 10px;
+    margin: 15px 0;
+    font-weight: bold;
+  }
+
+  .prescription-history {
+    margin-top: 20px;
+    padding: 15px;
+    border: 1px solid #dce8e6;
+    border-radius: 10px;
+  }
+
+  .prescription-history summary {
+    cursor: pointer;
+    font-weight: bold;
+    color: #216b65;
+  }
+</style>
+
+<script>
+(function () {
+  function initializeReminders() {
+    const dashboard =
+      document.getElementById("med-dashboard");
+
+    if (!dashboard) return false;
+
+    if (dashboard.dataset.remindersReady) return true;
+
+    const records = summary.medications || [];
+    const cards = Array.from(
+      dashboard.querySelectorAll(".med-card")
+    );
+
+    if (cards.length !== records.length) return false;
+
+    dashboard.dataset.remindersReady = "true";
+
+    const reminders = [];
+
+    function addElement(parent, tag, text) {
+      const element = document.createElement(tag);
+      element.textContent = text;
+      parent.appendChild(element);
+      return element;
+    }
+
+    function today() {
+      return new Date().toDateString();
+    }
+
+    function currentMinutes() {
+      const now = new Date();
+      return now.getHours() * 60 + now.getMinutes();
+    }
+
+    const totals = document.createElement("div");
+    totals.className = "reminder-totals";
+
+    const activeCount = records.filter(
+      med => med.status === "active"
+    ).length;
+
+    const activeSection = document.createElement("section");
+
+    addElement(
+      activeSection,
+      "h2",
+      "Active Prescriptions"
+    );
+
+    const history = document.createElement("details");
+    history.className = "prescription-history";
+
+    addElement(
+      history,
+      "summary",
+      "Prescription History and Other Records (" +
+        (records.length - activeCount) + ")"
+    );
+
+    dashboard.appendChild(totals);
+    dashboard.appendChild(activeSection);
+    dashboard.appendChild(history);
+
+    if (!activeCount) {
+      addElement(
+        activeSection,
+        "p",
+        "No active prescriptions among the retrieved records."
+      );
+    }
+
+    function updateTotals() {
+      const scheduled = reminders.filter(
+        item => item.time
+      ).length;
+
+      const taken = reminders.filter(
+        item => item.takenDate === today()
+      ).length;
+
+      totals.textContent =
+        "Active prescriptions: " + activeCount +
+        " | Reminders set: " + scheduled +
+        " | Marked taken today: " + taken;
+    }
+
+    records.forEach(function (med, index) {
+      const card = cards[index];
+
+      if (med.status !== "active") {
+        history.appendChild(card);
+        return;
+      }
+
+      activeSection.appendChild(card);
+
+      const controls = document.createElement("div");
+      controls.className = "reminder-controls";
+      card.appendChild(controls);
+
+      const dosage = med.dosageInstruction || [];
+
+      const asNeeded = dosage.some(function (dose) {
+        return dose.asNeededBoolean === true ||
+          Boolean(dose.asNeededCodeableConcept) ||
+          /\bas needed\b|\bprn\b/i.test(
+            dose.text || ""
+          );
+      });
+
+      if (asNeeded) {
+        addElement(
+          controls,
+          "p",
+          "As-needed prescription. No routine reminder is offered."
+        );
+        return;
+      }
+
+      if (medicationName(med) === "Medication" ||
+          med.doNotPerform === true) {
+        addElement(
+          controls,
+          "p",
+          "Reminder unavailable. Confirm prescription details first."
+        );
+        return;
+      }
+
+      addElement(
+        controls,
+        "h3",
+        "Personal Medication Reminder"
+      );
+
+      addElement(
+        controls,
+        "p",
+        "Set one daily reminder only if this schedule matches confirmed prescription instructions. Use synthetic data for this demonstration."
+      );
+
+      const timeLabel = addElement(
+        controls,
+        "label",
+        "Reminder time: "
+      );
+
+      const timeInput = document.createElement("input");
+      timeInput.type = "time";
+      timeLabel.appendChild(timeInput);
+
+      const confirmation = document.createElement("label");
+
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+
+      confirmation.appendChild(checkbox);
+
+      confirmation.appendChild(
+        document.createTextNode(
+          " I confirm that a daily reminder is appropriate for this demonstration."
+        )
+      );
+
+      controls.appendChild(
+        document.createElement("br")
+      );
+
+      controls.appendChild(confirmation);
+
+      controls.appendChild(
+        document.createElement("br")
+      );
+
+      const saveButton = addElement(
+        controls,
+        "button",
+        "Set Reminder"
+      );
+
+      const takenButton = addElement(
+        controls,
+        "button",
+        "Mark as Taken"
+      );
+
+      takenButton.disabled = true;
+
+      const status = addElement(
+        controls,
+        "p",
+        "No reminder scheduled."
+      );
+
+      status.className = "reminder-status";
+      status.setAttribute("aria-live", "polite");
+
+      const reminder = {
+        time: "",
+        takenDate: "",
+        update: function () {
+          let message = "No reminder scheduled.";
+
+          if (reminder.time) {
+            const parts = reminder.time.split(":");
+
+            const scheduledMinutes =
+              Number(parts[0]) * 60 + Number(parts[1]);
+
+            if (reminder.takenDate === today()) {
+              message = "Marked as taken today.";
+            } else if (
+              currentMinutes() >= scheduledMinutes
+            ) {
+              message = "Reminder due: scheduled time reached.";
+            } else {
+              message =
+                "Reminder scheduled for " + reminder.time;
+            }
+          }
+
+          if (status.textContent !== message) {
+            status.textContent = message;
+          }
+
+          takenButton.textContent =
+            reminder.takenDate === today()
+              ? "Undo Taken Status"
+              : "Mark as Taken";
+
+          takenButton.disabled = !reminder.time;
+        }
+      };
+
+      reminders.push(reminder);
+
+      saveButton.addEventListener("click", function () {
+        if (!timeInput.value || !checkbox.checked) {
+          alert(
+            "Choose a time and confirm the reminder schedule."
+          );
+          return;
+        }
+
+        reminder.time = timeInput.value;
+        reminder.update();
+        updateTotals();
+      });
+
+      takenButton.addEventListener("click", function () {
+        reminder.takenDate =
+          reminder.takenDate === today() ? "" : today();
+
+        reminder.update();
+        updateTotals();
+      });
+    });
+
+    addElement(
+      dashboard,
+      "p",
+      "Reminder times and taken status are temporary and reset when the page is reloaded or closed. Reminders are displayed only while the app is open. Taken status is self-reported and does not update the FHIR record. Only retrieved prescription records are displayed."
+    );
+
+    updateTotals();
+
+    setInterval(function () {
+      reminders.forEach(function (item) {
+        item.update();
+      });
+
+      updateTotals();
+    }, 15000);
+
+    return true;
+  }
+
+  if (!initializeReminders()) {
+    const observer = new MutationObserver(function () {
+      if (initializeReminders()) {
+        observer.disconnect();
+      }
+    });
+
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true
+    });
+  }
+})();
+</script>
+
 </body>
 </html>
